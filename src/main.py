@@ -1,6 +1,24 @@
 import json
+import sys
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+
+# Чтение сохранённой матрицы: python src/main.py 1
+if len(sys.argv) > 1:
+    try:
+        matrix_id = int(sys.argv[1])
+        if matrix_id <= 0:
+            raise ValueError
+        with urlopen(f"http://127.0.0.1:8000/history/{matrix_id}", timeout=5) as response:
+            saved = json.loads(response.read())
+        print("Матрица:", saved["matrix"])
+        print("Сумма главной диагонали:", saved["main_sum"])
+        print("Сумма побочной диагонали:", saved["side_sum"])
+    except ValueError:
+        print("Ошибка: укажите положительный номер матрицы.")
+    except (HTTPError, URLError, TimeoutError):
+        print("Ошибка: не удалось прочитать матрицу с сервера.")
+    sys.exit()
 
 try:
     n = int(input("Введите размер матрицы: "))
@@ -14,6 +32,7 @@ if n <= 0:
 
 matrix = []
 
+# Пользователь вводит элементы построчно, по одному числу за раз.
 for i in range(n):
     row = []
     for j in range(n):
@@ -37,6 +56,7 @@ request = Request(
     method="POST"
 )
 
+# Тайм-аут может возникнуть напрямую или прийти как причина URLError.
 try:
     with urlopen(request, timeout=5) as response:
         result = json.loads(response.read())
@@ -67,7 +87,10 @@ for row in matrix:
 
 print("Сумма главной диагонали:", main_sum)
 print("Сумма побочной диагонали:", sade_sum)
+if "matrix_id" in result:
+    print("Номер сохранённой матрицы:", result["matrix_id"])
 
+# Допуск учитывает погрешность вычислений с числами с плавающей точкой.
 if abs(main_sum - sade_sum) < 0.0000001:
     print("Диагонали равны")
 elif main_sum > sade_sum:

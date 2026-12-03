@@ -12,7 +12,9 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "matrix_project.settings")
 django.setup()
 
 from django.db import transaction  # noqa: E402
-from matrix_storage.models import ComparisonResult, Matrix, MatrixElement  # noqa: E402
+from matrix_storage.models import (  # noqa: E402
+    ComparisonResult, Matrix, MatrixElement,
+)
 
 
 def save_result(matrix, main_sum, side_sum):

@@ -9,7 +9,8 @@ if len(sys.argv) > 1:
         matrix_id = int(sys.argv[1])
         if matrix_id <= 0:
             raise ValueError
-        with urlopen(f"http://127.0.0.1:8000/history/{matrix_id}", timeout=5) as response:
+        url = f"http://127.0.0.1:8000/history/{matrix_id}"
+        with urlopen(url, timeout=5) as response:
             saved = json.loads(response.read())
         print("Матрица:", saved["matrix"])
         print("Сумма главной диагонали:", saved["main_sum"])

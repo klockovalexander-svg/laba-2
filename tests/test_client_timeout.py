@@ -8,6 +8,11 @@ from urllib.error import HTTPError, URLError
 
 
 class TestClientTimeout(unittest.TestCase):
+    def setUp(self):
+        self.argv = patch('sys.argv', ['main.py'])
+        self.argv.start()
+        self.addCleanup(self.argv.stop)
+
     def check_timeout(self, error):
         output = io.StringIO()
         path = Path(__file__).resolve().parents[1] / "src" / "main.py"

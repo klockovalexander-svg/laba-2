@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import threading
 import unittest
 from http.server import HTTPServer
@@ -18,6 +19,8 @@ from server import MatrixHandler  # noqa: E402
 
 class TestIntegration(unittest.TestCase):
     def test_server_calculates_diagonals(self):
+        storage = types.SimpleNamespace(save_result=lambda *args: 1)
+        self.enterContext(patch.dict(sys.modules, {'storage': storage}))
         server = HTTPServer(("127.0.0.1", 0), MatrixHandler)
         thread = threading.Thread(target=server.serve_forever)
         thread.start()

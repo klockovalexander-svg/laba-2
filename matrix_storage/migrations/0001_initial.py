@@ -15,30 +15,35 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Matrix',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', models.BigAutoField(auto_created=True,
+                 primary_key=True, serialize=False, verbose_name='ID')),
                 ('size', models.PositiveIntegerField()),
             ],
         ),
         migrations.CreateModel(
             name='ComparisonResult',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', models.BigAutoField(auto_created=True,
+                 primary_key=True, serialize=False, verbose_name='ID')),
                 ('main_sum', models.FloatField()),
                 ('side_sum', models.FloatField()),
-                ('matrix', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, to='matrix_storage.matrix')),
+                ('matrix', models.OneToOneField(
+                    on_delete=django.db.models.deletion.CASCADE, to='matrix_storage.matrix')),  # noqa: E501
             ],
         ),
         migrations.CreateModel(
             name='MatrixElement',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', models.BigAutoField(auto_created=True,
+                 primary_key=True, serialize=False, verbose_name='ID')),
                 ('row_number', models.PositiveIntegerField()),
                 ('column_number', models.PositiveIntegerField()),
                 ('value', models.FloatField()),
-                ('matrix', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='matrix_storage.matrix')),
+                ('matrix', models.ForeignKey(
+                    on_delete=django.db.models.deletion.CASCADE, to='matrix_storage.matrix')),  # noqa: E501
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('matrix', 'row_number', 'column_number'), name='unique_matrix_element_position')],
+                'constraints': [models.UniqueConstraint(fields=('matrix', 'row_number', 'column_number'), name='unique_matrix_element_position')],  # noqa: E501
             },
         ),
     ]

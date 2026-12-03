@@ -49,7 +49,8 @@ class MatrixHandler(BaseHTTPRequestHandler):
             self.send_error(400, "Invalid JSON or missing matrix")
             return
 
-        # Код 409 позволяет клиенту отдельно сообщить о несовместимой версии запроса.
+        # Код 409 позволяет клиенту отдельно сообщить о несовместимой версии
+        # запроса.
         if type(data.get("version")) is not int or data["version"] != 1:
             self.send_error(409, "Unsupported request version")
             return
@@ -80,7 +81,8 @@ class MatrixHandler(BaseHTTPRequestHandler):
             self.send_error(503, "Calculation module unavailable")
             return
 
-        # При сбое расчёта подробности остаются в журнале, клиент получает HTTP 503.
+        # При сбое расчёта подробности остаются в журнале, клиент получает HTTP
+        # 503.
         try:
             main_sum, side_sum = calculate_diagonals(matrix)
         except Exception:

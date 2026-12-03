@@ -1,7 +1,9 @@
 from django.db import models
 
+
 class Matrix(models.Model):
     size = models.PositiveIntegerField()
+
 
 class MatrixElement(models.Model):
     matrix = models.ForeignKey(Matrix, on_delete=models.CASCADE)

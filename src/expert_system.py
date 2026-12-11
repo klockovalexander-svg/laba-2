@@ -54,7 +54,7 @@ def evaluate_rules(matrix, stated_main, stated_side):
             "Результат подтверждён: суммы диагоналей равны.",
             f"Правило 5: обе суммы подтверждены, разность "
             f"{abs(main - side):g} "
-            f"меньше допуска {tolerance:g}.",
+            f"меньше допуска {tolerance:.7f}.",
         )]
     if main > side:
         return [(
@@ -111,7 +111,8 @@ def main():
             parser.exit(1, f"Нет матрицы №{args.matrix_id} или её сумм.\n")
         except DatabaseError:
             parser.exit(1, "Не удалось прочитать данные из базы ЛР №5.\n")
-        print(f"Источник: база данных ЛР №5, матрица №{args.matrix_id}.")
+        print("Источник: хранилище лабораторной работы 5.")
+        print(f"Идентификатор записи: {args.matrix_id}.")
 
     try:
         if not isinstance(matrix, list) or not all(

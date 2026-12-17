@@ -44,15 +44,21 @@ def send_request(method, fields):
         method="POST"
     )
 
+    reply = exchange(request, method)
+    if reply is None:
+        return None
+    if not isinstance(reply, dict) or not reply.get("result"):
+        logging.error("%s | Нет идентификатора в ответе", method)
+        print("CRM не вернула идентификатор записи")
+        return None
+    return reply["result"]
+
+
+def exchange(request, method):
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
             logging.info("%s | HTTP %s", method, response.status)
-            result = json.load(response)
-            if not isinstance(result, dict) or result.get("result") is None:
-                logging.error("%s | Нет идентификатора в ответе", method)
-                print("CRM не вернула идентификатор записи")
-                return None
-            return result["result"]
+            return json.load(response)
 
     except HTTPError as error:
         logging.error("%s | HTTP %s", method, error.code)
@@ -106,6 +112,34 @@ def create_deal(contact_id, matrix_id, size, main_sum, side_sum):
     return send_request("crm.deal.add", fields)
 
 
+def find_existing(email, matrix_id):
+    # При ошибке чтения нельзя считать базу пустой и создавать записи.
+    reply = exchange(Request(CRM_URL, method="GET"), "GET /")
+    try:
+        db = reply["database"]
+        contacts, deals = db["contacts"], db["deals"]
+        if not isinstance(contacts, list) or not isinstance(deals, list):
+            raise TypeError
+        contact_id = next((
+            row["ID"] for row in contacts
+            if row["EMAIL"].strip().casefold() == email.casefold()
+        ), None)
+        deal_id = next((
+            row["ID"] for row in deals
+            if (row["CONTACT_ID"] == contact_id
+                and row["MATRIX_ID"] == matrix_id)
+        ), None)
+    except (KeyError, TypeError, AttributeError):
+        logging.error("Проверка дубликатов | Нет данных CRM")
+        return None
+
+    logging.info(
+        "Проверка дубликатов | Матрица %s | Клиент: %s | Заявка: %s",
+        matrix_id, contact_id or "новый", deal_id or "новая",
+    )
+    return contact_id, deal_id
+
+
 # Основная функция программы
 def main():
     logging.basicConfig(
@@ -142,15 +176,31 @@ def main():
     print(f"Главная диагональ: {main_sum}, побочная: {side_sum}")
 
     name = input("Введите ФИО клиента: ")
-    email = input("Введите электронную почту: ")
-
-    contact_id = create_contact(name, email)
-
-    if contact_id is None:
-        print("Не удалось создать клиента")
+    email = input("Введите электронную почту: ").strip()
+    if not email:
+        print("Для поиска клиента укажите электронную почту")
         return
 
-    print(f"Клиент успешно создан. ID: {contact_id}")
+    existing = find_existing(email, matrix_id)
+    if existing is None:
+        print("Не удалось проверить дубликаты. Отправка отменена.")
+        return
+
+    contact_id, deal_id = existing
+    if contact_id is None:
+        contact_id = create_contact(name, email)
+        if contact_id is None:
+            print("Не удалось создать клиента")
+            return
+        print(f"Клиент успешно создан. ID: {contact_id}")
+    else:
+        print(f"Клиент уже существует. ID: {contact_id}")
+
+    if deal_id is not None:
+        print(f"Заявка для матрицы №{matrix_id} уже существует. ID: {deal_id}")
+        print("Повторная отправка пропущена.")
+        logging.info("Повторная отправка пропущена | Заявка %s", deal_id)
+        return
 
     deal_id = create_deal(contact_id, matrix_id, size, main_sum, side_sum)
 

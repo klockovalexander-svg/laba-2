@@ -1,8 +1,14 @@
 import json
+import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError
+
+from storage import read_result
 
 
 # Загрузка конфигурации
@@ -13,6 +19,7 @@ with open(config_path, encoding="utf-8") as file:
 
 CRM_URL = config["crm_url"]
 TIMEOUT = config["timeout"]
+LOG_PATH = config_path.with_name("crm_sync.log")
 
 # К локальному эмулятору подключаемся напрямую, без системного прокси.
 if urlsplit(CRM_URL).hostname in {"localhost", "127.0.0.1", "::1"}:
@@ -39,19 +46,28 @@ def send_request(method, fields):
 
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
+            logging.info("%s | HTTP %s", method, response.status)
             result = json.load(response)
-            return result.get("result")
+            if not isinstance(result, dict) or result.get("result") is None:
+                logging.error("%s | Нет идентификатора в ответе", method)
+                print("CRM не вернула идентификатор записи")
+                return None
+            return result["result"]
 
     except HTTPError as error:
+        logging.error("%s | HTTP %s", method, error.code)
         print(f"Ошибка HTTP: {error.code}")
 
-    except URLError as error:
-        print(f"Ошибка соединения с CRM: {error.reason}")
-
     except TimeoutError:
+        logging.error("%s | Тайм-аут", method)
         print("Превышено время ожидания ответа CRM")
 
-    except json.JSONDecodeError:
+    except OSError as error:
+        logging.error("%s | Ошибка соединения: %s", method, error)
+        print(f"Ошибка соединения с CRM: {error}")
+
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        logging.error("%s | Некорректный JSON", method)
         print("Некорректный ответ CRM")
 
     return None
@@ -92,6 +108,39 @@ def create_deal(contact_id, matrix_id, size, main_sum, side_sum):
 
 # Основная функция программы
 def main():
+    logging.basicConfig(
+        filename=LOG_PATH,
+        encoding="utf-8",
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%d.%m.%Y %H:%M:%S",
+    )
+    try:
+        matrix_id = int(input("Введите ID матрицы: "))
+        if matrix_id <= 0:
+            raise ValueError
+    except ValueError:
+        logging.error("read_result | Некорректный ID")
+        print("Введите положительный целый ID матрицы")
+        return
+
+    # Сначала проверяем запись, чтобы не создать клиента без расчета.
+    try:
+        matrix, main_sum, side_sum = read_result(matrix_id)
+    except ObjectDoesNotExist:
+        logging.error("read_result | ID=%s | Нет матрицы или сумм", matrix_id)
+        print("Матрица или результат расчета не найдены")
+        return
+    except DatabaseError:
+        logging.error("read_result | ID=%s | Ошибка базы данных", matrix_id)
+        print("Не удалось прочитать данные из базы ЛР №5")
+        return
+
+    size = len(matrix)
+    logging.info("read_result | ID=%s | Успешно", matrix_id)
+    print(f"Матрица №{matrix_id} из хранилища ЛР №5: {size} x {size}")
+    print(f"Главная диагональ: {main_sum}, побочная: {side_sum}")
+
     name = input("Введите ФИО клиента: ")
     email = input("Введите электронную почту: ")
 
@@ -103,8 +152,7 @@ def main():
 
     print(f"Клиент успешно создан. ID: {contact_id}")
 
-    # Тестовые данные матрицы
-    deal_id = create_deal(contact_id, 11, 3, 14, 15)
+    deal_id = create_deal(contact_id, matrix_id, size, main_sum, side_sum)
 
     if deal_id is not None:
         print(f"Заявка успешно создана. ID: {deal_id}")
